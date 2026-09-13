@@ -106,6 +106,20 @@ function stopSpinner() {
     rotation = 0;
 }
 
+function toWatchUrl(input) {
+    const patterns = [
+        /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+        /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/(?:watch\?v=|embed\/|v\/)([a-zA-Z0-9_-]{11})/,
+        /^([a-zA-Z0-9_-]{11})$/
+    ];
+    for (const p of patterns) {
+        const m = input.match(p);
+        if (m) return `https://www.youtube.com/watch?v=${m[1]}`;
+    }
+    return input;
+}
+
 async function fetchVideos() {
     const searchQuery = document.getElementById("searchQuery");
     const resultsContainer = document.getElementById("results");
@@ -115,9 +129,7 @@ async function fetchVideos() {
     let query = searchQuery.value.trim();
     if (!query) return;
 
-    query = query
-        .replace(/https?:\/\/youtu\.be\/([a-zA-Z0-9_-]+)(\?.*)?/, "https://www.youtube.com/watch?v=$1")
-        .replace(/https?:\/\/(www\.)?youtube\.com\/shorts\/([a-zA-Z0-9_-]+)(\?.*)?/, "https://www.youtube.com/watch?v=$2");
+    query = toWatchUrl(query);
 
     try {
         resultsContainer.innerHTML = '';
@@ -177,26 +189,25 @@ async function fetchDownloadLinks(button, videoUrl, server) {
     try {
         let apiUrl;
 
-      if (server === 1) {
-    apiUrl = `https://api-abztech.zone.id/download/ytdl4?url=${encodeURIComponent(videoUrl)}`;
-    
-    const response = await fetch(apiUrl);
-    if (!response.ok) throw new Error('Network response was not ok');
-    
-    const data = await response.json();
+        if (server === 1) {
+            apiUrl = `https://api-abztech.zone.id/download/ytdl4?url=${encodeURIComponent(videoUrl)}`;
+            
+            const response = await fetch(apiUrl);
+            if (!response.ok) throw new Error('Network response was not ok');
+            
+            const data = await response.json();
 
-    if (data.status && data.downloadUrl) {
-        downloadSection.innerHTML = `
-            <a href="${data.downloadUrl}" class="download-button" target="_blank" download>
-                <i class="fas fa-video"></i> MP4 ${data.finalQuality || 'HD'}
-            </a>
-        `;
-    } else {
-        downloadSection.innerHTML = `<p class="error">No available formats</p>`;
-    }
-}
-
-         else if (server === 2) {
+            if (data.status && data.downloadUrl) {
+                downloadSection.innerHTML = `
+                    <a href="${data.downloadUrl}" class="download-button" target="_blank" download>
+                        <i class="fas fa-video"></i> MP4 ${data.finalQuality || 'HD'}
+                    </a>
+                `;
+            } else {
+                downloadSection.innerHTML = `<p class="error">No available formats</p>`;
+            }
+        }
+        else if (server === 2) {
             apiUrl = `https://youtubeabdlpro.abrahamdw882.workers.dev/?url=${encodeURIComponent(videoUrl)}`;
             const response = await fetch(apiUrl);
             if (!response.ok) throw new Error('Network response was not ok');

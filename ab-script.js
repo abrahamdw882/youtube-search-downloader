@@ -7,13 +7,13 @@ function initModal() {
     const whatsappModal = document.getElementById('whatsappModal');
     const closeModalBtn = document.getElementById('closeModalBtn');
     const closeModal = document.getElementById('closeModal');
-    
+
     if (!hasJoinedChannel) {
         setTimeout(() => {
             if (whatsappModal) whatsappModal.classList.add('active');
         }, 3000);
     }
-    
+
     if (closeModalBtn) {
         closeModalBtn.addEventListener('click', () => {
             if (whatsappModal) whatsappModal.classList.remove('active');
@@ -25,7 +25,7 @@ function initModal() {
             if (whatsappModal) whatsappModal.classList.remove('active');
         });
     }
-    
+
     if (whatsappModal) {
         whatsappModal.addEventListener('click', (e) => {
             if (e.target === whatsappModal) {
@@ -33,7 +33,7 @@ function initModal() {
             }
         });
     }
-    
+
     const joinButton = document.querySelector('.modal-button.join');
 
     if (joinButton) {
@@ -149,15 +149,110 @@ async function fetchVideos() {
 
     if (!searchQuery || !resultsContainer) return;
 
-    let query = searchQuery.value.trim();
+    const query = searchQuery.value.trim();
 
     if (!query) return;
-
-    query = toWatchUrl(query);
 
     try {
         resultsContainer.innerHTML = '';
         toggleLoader(true);
+
+        const youtubeUrlPattern =
+            /^(https?:\/\/)?(www\.)?(youtube\.com\/shorts\/|youtube\.com\/watch\?v=|youtube\.com\/embed\/|youtube\.com\/v\/|youtu\.be\/)/i;
+
+        if (youtubeUrlPattern.test(query)) {
+            const infoResponse = await fetch(
+                `https://yt-api.zone.id/api/info?url=${encodeURIComponent(query)}`
+            );
+
+            if (!infoResponse.ok) {
+                throw new Error('Failed to get video info');
+            }
+
+            const infoData = await infoResponse.json();
+
+            if (!infoData.success || !infoData.video) {
+                throw new Error('Video information unavailable');
+            }
+
+            const video = infoData.video;
+
+            resultsContainer.innerHTML = `
+                <div class="video-card">
+                    <img
+                        src="${video.thumbnail}"
+                        class="thumbnail"
+                        alt="${video.title}"
+                    >
+
+                    <div class="video-content">
+
+                        <h3 class="video-title">
+                            <a href="${video.url}" target="_blank">
+                                ${video.title}
+                            </a>
+                        </h3>
+
+                        <div class="video-meta">
+
+                            <p>
+                                <i class="fas fa-user"></i>
+                                ${
+                                    video.author
+                                        ? `<a href="${video.author.url}" target="_blank">
+                                            ${video.author.name}
+                                           </a>`
+                                        : 'Unknown author'
+                                }
+                            </p>
+
+                            <p>
+                                <i class="fas fa-eye"></i>
+                                ${
+                                    video.views != null
+                                        ? video.views.toLocaleString()
+                                        : 'N/A'
+                                } views
+                            </p>
+
+                            <p>
+                                <i class="fas fa-clock"></i>
+                                ${video.duration || '00:00'}
+                            </p>
+
+                        </div>
+
+                        <div class="server-buttons">
+
+                            <button
+                                class="download-button server-1"
+                                onclick="handleDownloadClick(this, '${video.url}', 1)"
+                            >
+                                <i class="fas fa-download"></i>
+                                Server 1
+                            </button>
+
+                            <button
+                                class="download-button server-2"
+                                onclick="handleDownloadClick(this, '${video.url}', 2)"
+                            >
+                                <i class="fas fa-download"></i>
+                                Server 2
+                            </button>
+
+                        </div>
+
+                        <div
+                            class="download-section"
+                            id="download-${video.url}"
+                        ></div>
+
+                    </div>
+                </div>
+            `;
+
+            return;
+        }
 
         const apiUrl =
             `https://ab-yts.abrahamdw882.workers.dev?query=${encodeURIComponent(query)}`;
@@ -240,7 +335,9 @@ async function fetchVideos() {
             </div>
         `).join('');
 
-    } catch(error) {
+    } catch (error) {
+        console.error(error);
+
         resultsContainer.innerHTML =
             `<p class="error">Error loading videos. Please try again.</p>`;
     } finally {
@@ -256,8 +353,14 @@ async function fetchDownloadLinks(button, videoUrl, server) {
 
     button.disabled = true;
 
-    const downloadSection =
+    let downloadSection =
         document.getElementById(`download-${videoUrl}`);
+
+    if (!downloadSection) {
+        downloadSection = document.createElement('div');
+        downloadSection.className = 'download-section';
+        button.parentElement.parentElement.appendChild(downloadSection);
+    }
 
     downloadSection.innerHTML = '';
 

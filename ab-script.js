@@ -365,25 +365,11 @@ async function fetchDownloadLinks(button, videoUrl, server) {
     downloadSection.innerHTML = '';
 
     try {
-        const infoResponse = await fetch(
-            `https://yt-api.zone.id/api/info?url=${encodeURIComponent(videoUrl)}`
-        );
-
-        if (!infoResponse.ok) {
-            throw new Error('Failed to get video info');
-        }
-
-        const infoData = await infoResponse.json();
-
-        if (!infoData.success || !infoData.video) {
-            throw new Error('Video information unavailable');
-        }
-
-        const video = infoData.video;
+        const targetUrl = toWatchUrl(videoUrl);
 
         if (server === 1) {
             const response = await fetch(
-                `https://yt-api.zone.id/api/audio?url=${encodeURIComponent(video.url)}&quality=mp3`
+                `https://api-abztech.zone.id/download/ytmp3?url=${encodeURIComponent(targetUrl)}`
             );
 
             if (!response.ok) {
@@ -391,33 +377,30 @@ async function fetchDownloadLinks(button, videoUrl, server) {
             }
 
             const data = await response.json();
+            const downloadUrl = data.downloadUrl || data.url || (data.download && data.download.downloadUrl);
 
-            if (
-                data.success &&
-                data.result &&
-                data.result.downloadURL
-            ) {
+            if (data.status && downloadUrl) {
                 downloadSection.innerHTML = `
                     <a
-                        href="${data.result.downloadURL}"
+                        href="${downloadUrl}"
                         class="download-button"
                         target="_blank"
                         rel="noopener noreferrer"
                         download
                     >
                         <i class="fas fa-music"></i>
-                        MP3 ${data.result.quality || 'MP3'}
+                        Download MP3 (${data.duration || 'Audio'})
                     </a>
                 `;
             } else {
                 downloadSection.innerHTML =
-                    `<p class="error">No MP3 available</p>`;
+                    `<p class="error">${data.message || 'No MP3 available'}</p>`;
             }
         }
 
         if (server === 2) {
             const response = await fetch(
-                `https://yt-api.zone.id/api/video?url=${encodeURIComponent(video.url)}&quality=1080`
+                `https://api-abztech.zone.id/download/ytdl?url=${encodeURIComponent(targetUrl)}`
             );
 
             if (!response.ok) {
@@ -425,27 +408,24 @@ async function fetchDownloadLinks(button, videoUrl, server) {
             }
 
             const data = await response.json();
+            const downloadUrl = data.downloadUrl || data.url || (data.video && data.video[0] && data.video[0].url);
 
-            if (
-                data.success &&
-                data.result &&
-                data.result.downloadURL
-            ) {
+            if (data.status && downloadUrl) {
                 downloadSection.innerHTML = `
                     <a
-                        href="${data.result.downloadURL}"
+                        href="${downloadUrl}"
                         class="download-button"
                         target="_blank"
                         rel="noopener noreferrer"
                         download
                     >
                         <i class="fas fa-video"></i>
-                        MP4 ${data.result.quality || '1080p'}
+                        Download MP4 (${data.quality || '720p'})
                     </a>
                 `;
             } else {
                 downloadSection.innerHTML =
-                    `<p class="error">No MP4 available</p>`;
+                    `<p class="error">${data.message || 'No MP4 available'}</p>`;
             }
         }
 
@@ -458,7 +438,7 @@ async function fetchDownloadLinks(button, videoUrl, server) {
         console.error(error);
 
         downloadSection.innerHTML =
-            `<p class="error">Error loading download options</p>`;
+            `<p class="error">Error loading download options: ${error.message}</p>`;
     } finally {
         button.innerHTML = originalContent;
         button.disabled = false;

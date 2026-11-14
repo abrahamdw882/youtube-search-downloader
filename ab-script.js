@@ -199,8 +199,8 @@ async function fetchVideos() {
                                 <i class="fas fa-user"></i>
                                 ${
                                     video.author
-                                        ? `<a href="${video.author.url}" target="_blank">
-                                            ${video.author.name}
+                                        ? `<a href="${video.author.url || '#'}" target="_blank">
+                                            ${typeof video.author === 'string' ? video.author : (video.author.name || 'Unknown')}
                                            </a>`
                                         : 'Unknown author'
                                 }
@@ -217,7 +217,7 @@ async function fetchVideos() {
 
                             <p>
                                 <i class="fas fa-clock"></i>
-                                ${video.duration || '00:00'}
+                                ${typeof video.duration === 'string' ? video.duration : (video.duration?.timestamp || '00:00')}
                             </p>
 
                         </div>
@@ -255,7 +255,7 @@ async function fetchVideos() {
         }
 
         const apiUrl =
-            `https://ab-yts.abrahamdw882.workers.dev?query=${encodeURIComponent(query)}`;
+            `https://yt-api.zone.id/api/search?q=${encodeURIComponent(query)}`;
 
         const response = await fetch(apiUrl);
 
@@ -264,8 +264,15 @@ async function fetchVideos() {
         }
 
         const data = await response.json();
+        const videos = Array.isArray(data) ? data : (data.results || []);
 
-        resultsContainer.innerHTML = data.map(video => `
+        if (videos.length === 0) {
+            resultsContainer.innerHTML =
+                `<p class="error">No videos found. Try a different search.</p>`;
+            return;
+        }
+
+        resultsContainer.innerHTML = videos.map(video => `
             <div class="video-card">
                 <img
                     src="${video.thumbnail}"
@@ -287,8 +294,8 @@ async function fetchVideos() {
                             <i class="fas fa-user"></i>
                             ${
                                 video.author
-                                    ? `<a href="${video.author.url}" target="_blank">
-                                        ${video.author.name}
+                                    ? `<a href="${video.author.url || '#'}" target="_blank">
+                                        ${typeof video.author === 'string' ? video.author : (video.author.name || 'Unknown')}
                                        </a>`
                                     : 'Unknown author'
                             }
@@ -296,12 +303,12 @@ async function fetchVideos() {
 
                         <p>
                             <i class="fas fa-eye"></i>
-                            ${(video.views?.toLocaleString() || 'N/A')} views
+                            ${video.views != null ? video.views.toLocaleString() : 'N/A'} views
                         </p>
 
                         <p>
                             <i class="fas fa-clock"></i>
-                            ${video.duration?.timestamp || '00:00'}
+                            ${typeof video.duration === 'string' ? video.duration : (video.duration?.timestamp || '00:00')}
                         </p>
 
                     </div>

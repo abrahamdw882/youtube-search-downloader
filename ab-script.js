@@ -251,27 +251,29 @@ async function fetchVideos() {
 
         if (youtubeUrlPattern.test(query)) {
             const infoResponse = await fetch(
-                `https://yt-api.zone.id/api/info?url=${encodeURIComponent(query)}`
+                `${API_BASE}/search/yts2?info=${encodeURIComponent(query)}`
             );
 
             if (!infoResponse.ok) {
-                throw new Error('Failed to get video info');
+                throw new Error('Failed to get video information');
             }
 
             const infoData = await infoResponse.json();
 
-            if (!infoData.success || !infoData.video) {
-                throw new Error('Video information unavailable');
+            if (!infoData.status || !infoData.data) {
+                throw new Error(
+                    infoData.message || 'Video information unavailable'
+                );
             }
 
-            const video = infoData.video;
+            const video = infoData.data;
 
             resultsContainer.innerHTML = renderVideoCard({
                 url: video.url,
                 title: video.title,
-                thumbnail: video.thumbnail,
+                thumbnail: video.thumbnails?.[0]?.url || '',
                 author: video.author,
-                views: video.views,
+                views: video.viewCount,
                 duration: video.duration
             });
 

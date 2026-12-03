@@ -1,7 +1,10 @@
+
 let rotation = 0;
 let animationFrame;
 let hasJoinedChannel = localStorage.getItem('hasJoinedChannel') === 'true';
 let pendingDownload = null;
+
+const API_BASE = 'https://api-abztech.apps.mistral.run';
 
 function initModal() {
     const whatsappModal = document.getElementById('whatsappModal');
@@ -143,6 +146,92 @@ function toWatchUrl(input) {
     return input;
 }
 
+function renderVideoCard(video) {
+    const videoUrl = video.url;
+    const title = video.title || 'YouTube Video';
+    const thumbnail = video.thumbnail || '';
+    const author = video.author || 'Unknown author';
+
+    const views = typeof video.views === 'number'
+        ? `${video.views.toLocaleString()} views`
+        : (video.views || 'N/A');
+
+    const duration = typeof video.duration === 'string'
+        ? video.duration
+        : (video.duration?.timestamp || '00:00');
+
+    return `
+        <div class="video-card">
+            <img
+                src="${thumbnail}"
+                class="thumbnail"
+                alt="${title}"
+                loading="lazy"
+            >
+
+            <div class="video-content">
+
+                <h3 class="video-title">
+                    <a href="${videoUrl}" target="_blank" rel="noopener noreferrer">
+                        ${title}
+                    </a>
+                </h3>
+
+                <div class="video-meta">
+
+                    <p>
+                        <i class="fas fa-user"></i>
+                        ${
+                            typeof author === 'string'
+                                ? author
+                                : `<a href="${author.url || '#'}" target="_blank">
+                                    ${author.name || 'Unknown author'}
+                                   </a>`
+                        }
+                    </p>
+
+                    <p>
+                        <i class="fas fa-eye"></i>
+                        ${views}
+                    </p>
+
+                    <p>
+                        <i class="fas fa-clock"></i>
+                        ${duration}
+                    </p>
+
+                </div>
+
+                <div class="server-buttons">
+
+                    <button
+                        class="download-button server-1"
+                        onclick="handleDownloadClick(this, '${videoUrl}', 1)"
+                    >
+                        <i class="fas fa-download"></i>
+                        Server 1
+                    </button>
+
+                    <button
+                        class="download-button server-2"
+                        onclick="handleDownloadClick(this, '${videoUrl}', 2)"
+                    >
+                        <i class="fas fa-download"></i>
+                        Server 2
+                    </button>
+
+                </div>
+
+                <div
+                    class="download-section"
+                    id="download-${videoUrl}"
+                ></div>
+
+            </div>
+        </div>
+    `;
+}
+
 async function fetchVideos() {
     const searchQuery = document.getElementById("searchQuery");
     const resultsContainer = document.getElementById("results");
@@ -177,94 +266,47 @@ async function fetchVideos() {
 
             const video = infoData.video;
 
-            resultsContainer.innerHTML = `
-                <div class="video-card">
-                    <img
-                        src="${video.thumbnail}"
-                        class="thumbnail"
-                        alt="${video.title}"
-                    >
-
-                    <div class="video-content">
-
-                        <h3 class="video-title">
-                            <a href="${video.url}" target="_blank">
-                                ${video.title}
-                            </a>
-                        </h3>
-
-                        <div class="video-meta">
-
-                            <p>
-                                <i class="fas fa-user"></i>
-                                ${
-                                    video.author
-                                        ? `<a href="${video.author.url || '#'}" target="_blank">
-                                            ${typeof video.author === 'string' ? video.author : (video.author.name || 'Unknown')}
-                                           </a>`
-                                        : 'Unknown author'
-                                }
-                            </p>
-
-                            <p>
-                                <i class="fas fa-eye"></i>
-                                ${
-                                    video.views != null
-                                        ? video.views.toLocaleString()
-                                        : 'N/A'
-                                } views
-                            </p>
-
-                            <p>
-                                <i class="fas fa-clock"></i>
-                                ${typeof video.duration === 'string' ? video.duration : (video.duration?.timestamp || '00:00')}
-                            </p>
-
-                        </div>
-
-                        <div class="server-buttons">
-
-                            <button
-                                class="download-button server-1"
-                                onclick="handleDownloadClick(this, '${video.url}', 1)"
-                            >
-                                <i class="fas fa-download"></i>
-                                Server 1
-                            </button>
-
-                            <button
-                                class="download-button server-2"
-                                onclick="handleDownloadClick(this, '${video.url}', 2)"
-                            >
-                                <i class="fas fa-download"></i>
-                                Server 2
-                            </button>
-
-                        </div>
-
-                        <div
-                            class="download-section"
-                            id="download-${video.url}"
-                        ></div>
-
-                    </div>
-                </div>
-            `;
+            resultsContainer.innerHTML = renderVideoCard({
+                url: video.url,
+                title: video.title,
+                thumbnail: video.thumbnail,
+                author: video.author,
+                views: video.views,
+                duration: video.duration
+            });
 
             return;
         }
 
         const apiUrl =
-            `https://yt-api.zone.id/api/search?q=${encodeURIComponent(query)}`;
+            `${API_BASE}/search/yts2?search=${encodeURIComponent(query)}`;
 
         const response = await fetch(apiUrl);
 
         if (!response.ok) {
-            throw new Error('Network response was not ok');
+            throw new Error('YouTube search request failed');
         }
 
         const data = await response.json();
-        const videos = Array.isArray(data) ? data : (data.results || []);
+
+        if (!data.status || !Array.isArray(data.data?.results)) {
+            throw new Error('Invalid YouTube search response');
+        }
+
+        const videos = data.data.results.map(video => ({
+            videoId: video.videoId,
+            title: video.title,
+            url: video.url ||
+                `https://www.youtube.com/watch?v=${video.videoId}`,
+            thumbnail:
+                video.thumbnails?.find(t => t.width === 320)?.url ||
+                video.thumbnails?.[0]?.url ||
+                '',
+            author: video.channel || 'Unknown author',
+            views: video.viewCount || 'N/A',
+            duration: video.duration || '00:00',
+            publishedTime: video.publishedTime
+        }));
 
         if (videos.length === 0) {
             resultsContainer.innerHTML =
@@ -272,78 +314,12 @@ async function fetchVideos() {
             return;
         }
 
-        resultsContainer.innerHTML = videos.map(video => `
-            <div class="video-card">
-                <img
-                    src="${video.thumbnail}"
-                    class="thumbnail"
-                    alt="${video.title}"
-                >
-
-                <div class="video-content">
-
-                    <h3 class="video-title">
-                        <a href="${video.url}" target="_blank">
-                            ${video.title}
-                        </a>
-                    </h3>
-
-                    <div class="video-meta">
-
-                        <p>
-                            <i class="fas fa-user"></i>
-                            ${
-                                video.author
-                                    ? `<a href="${video.author.url || '#'}" target="_blank">
-                                        ${typeof video.author === 'string' ? video.author : (video.author.name || 'Unknown')}
-                                       </a>`
-                                    : 'Unknown author'
-                            }
-                        </p>
-
-                        <p>
-                            <i class="fas fa-eye"></i>
-                            ${video.views != null ? video.views.toLocaleString() : 'N/A'} views
-                        </p>
-
-                        <p>
-                            <i class="fas fa-clock"></i>
-                            ${typeof video.duration === 'string' ? video.duration : (video.duration?.timestamp || '00:00')}
-                        </p>
-
-                    </div>
-
-                    <div class="server-buttons">
-
-                        <button
-                            class="download-button server-1"
-                            onclick="handleDownloadClick(this, '${video.url}', 1)"
-                        >
-                            <i class="fas fa-download"></i>
-                            Server 1
-                        </button>
-
-                        <button
-                            class="download-button server-2"
-                            onclick="handleDownloadClick(this, '${video.url}', 2)"
-                        >
-                            <i class="fas fa-download"></i>
-                            Server 2
-                        </button>
-
-                    </div>
-
-                    <div
-                        class="download-section"
-                        id="download-${video.url}"
-                    ></div>
-
-                </div>
-            </div>
-        `).join('');
+        resultsContainer.innerHTML = videos
+            .map(video => renderVideoCard(video))
+            .join('');
 
     } catch (error) {
-        console.error(error);
+        console.error('YouTube search error:', error);
 
         resultsContainer.innerHTML =
             `<p class="error">Error loading videos. Please try again.</p>`;
@@ -376,7 +352,7 @@ async function fetchDownloadLinks(button, videoUrl, server) {
 
         if (server === 1) {
             const response = await fetch(
-                `https://api-abztech.zone.id/download/ytmp3?url=${encodeURIComponent(targetUrl)}`
+                `${API_BASE}/download/ytmp3?url=${encodeURIComponent(targetUrl)}`
             );
 
             if (!response.ok) {
@@ -384,7 +360,11 @@ async function fetchDownloadLinks(button, videoUrl, server) {
             }
 
             const data = await response.json();
-            const downloadUrl = data.downloadUrl || data.url || (data.download && data.download.downloadUrl);
+
+            const downloadUrl =
+                data.downloadUrl ||
+                data.url ||
+                data.download?.downloadUrl;
 
             if (data.status && downloadUrl) {
                 downloadSection.innerHTML = `
@@ -407,7 +387,7 @@ async function fetchDownloadLinks(button, videoUrl, server) {
 
         if (server === 2) {
             const response = await fetch(
-                `https://api-abztech.zone.id/download/ytdl?url=${encodeURIComponent(targetUrl)}`
+                `${API_BASE}/download/ytdl?url=${encodeURIComponent(targetUrl)}`
             );
 
             if (!response.ok) {
@@ -415,7 +395,11 @@ async function fetchDownloadLinks(button, videoUrl, server) {
             }
 
             const data = await response.json();
-            const downloadUrl = data.downloadUrl || data.url || (data.video && data.video[0] && data.video[0].url);
+
+            const downloadUrl =
+                data.downloadUrl ||
+                data.url ||
+                data.video?.[0]?.url;
 
             if (data.status && downloadUrl) {
                 downloadSection.innerHTML = `
